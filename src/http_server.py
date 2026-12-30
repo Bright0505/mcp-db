@@ -30,6 +30,7 @@ from core.config import DatabaseConfig, HTTPConfig
 from database.async_manager import HybridDatabaseManager
 from tools import ToolRegistry, get_all_tools
 from tools.validators import SQLValidator
+from api.health import DatabaseHealthCheck
 from api.middleware import setup_middleware
 from api.models import QueryRequest, CacheInvalidateRequest, HealthResponse
 
@@ -43,6 +44,7 @@ class MCPHTTPServer:
         self.config = config or DatabaseConfig.from_env()
         self.http_config = HTTPConfig.from_env()
         self.db_manager = None
+        self.db_health = DatabaseHealthCheck()
 
         self.tool_registry = ToolRegistry()
 
@@ -229,11 +231,7 @@ class MCPHTTPServer:
         async def health_check():
             db_connected = False
             if self.db_manager:
-                try:
-                    result = self.db_manager.test_connection()
-                    db_connected = result.get("success", False)
-                except Exception:
-                    pass
+                db_connected = await self.db_health.is_connected(self.db_manager.test_connection)
 
             return HealthResponse(
                 status="healthy" if db_connected else "degraded",
